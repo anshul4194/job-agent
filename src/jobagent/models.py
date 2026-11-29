@@ -18,7 +18,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # --------------------------------------------------------------------------- #
@@ -141,6 +141,16 @@ class Answer(BaseModel):
     value: str | None = None
     match: list[str] = []
     notes: str | None = None
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def _as_text(cls, v: Any) -> Any:
+        """YAML reads unquoted Yes/No as booleans and 60 as a number."""
+        if isinstance(v, bool):
+            return "Yes" if v else "No"
+        if isinstance(v, int | float):
+            return str(v)
+        return v
 
 
 class Profile(BaseModel):

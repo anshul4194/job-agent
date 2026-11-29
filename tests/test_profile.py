@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from jobagent.models import Profile
+from jobagent.models import Answer, Profile
 from jobagent.profile_store import CompanyTier, company_tier, load_companies, read_yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,6 +11,13 @@ def test_example_profile_is_valid():
     assert p.score_weights.total() == 100
     assert p.answer("willing_to_relocate") == "Yes"
     assert any(a.key == "expected_ctc_lpa" for a in p.missing_answers())
+
+
+def test_answer_accepts_unquoted_yaml_values():
+    assert Answer(key="k", question="q", value=True).value == "Yes"
+    assert Answer(key="k", question="q", value=False).value == "No"
+    assert Answer(key="k", question="q", value=60).value == "60"
+    assert Answer(key="k", question="q", value=None).value is None
 
 
 def test_companies_file_loads_and_matches():

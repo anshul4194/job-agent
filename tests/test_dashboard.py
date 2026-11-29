@@ -38,9 +38,9 @@ def test_profile_page_with_data(app, monkeypatch):
 
     if not PROFILE_PATH.exists() or not MASTER_RESUME_PATH.exists():
         pytest.skip("private files missing")
-    get_store().save_profile(
-        load_profile().model_dump(mode="json"), load_master_resume().model_dump(mode="json")
-    )
+    profile = load_profile()
+    profile.answers[0].value = None  # don't depend on the real file having blanks
+    get_store().save_profile(profile.model_dump(mode="json"), load_master_resume().model_dump(mode="json"))
     monkeypatch.setenv("DASHBOARD_START_PAGE", "profile")
     at = AppTest.from_file(str(APP), default_timeout=60)
     at.run()

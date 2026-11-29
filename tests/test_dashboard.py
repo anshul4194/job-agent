@@ -22,11 +22,18 @@ def app(monkeypatch):
     get_settings.cache_clear()
 
 
+def open_app() -> AppTest:
+    at = AppTest.from_file(str(APP), default_timeout=60)
+    # Replace the real .streamlit/secrets.toml so tests never reach live Supabase.
+    at.secrets["app"] = {}
+    at.run()
+    return at
+
+
 @pytest.mark.parametrize("page", ["jobs", "profile", "companies", "activity"])
 def test_pages_render(app, monkeypatch, page):
     monkeypatch.setenv("DASHBOARD_START_PAGE", page)
-    at = AppTest.from_file(str(APP), default_timeout=60)
-    at.run()
+    at = open_app()
     assert not at.exception, at.exception
 
 
@@ -42,7 +49,6 @@ def test_profile_page_with_data(app, monkeypatch):
     profile.answers[0].value = None  # don't depend on the real file having blanks
     get_store().save_profile(profile.model_dump(mode="json"), load_master_resume().model_dump(mode="json"))
     monkeypatch.setenv("DASHBOARD_START_PAGE", "profile")
-    at = AppTest.from_file(str(APP), default_timeout=60)
-    at.run()
+    at = open_app()
     assert not at.exception, at.exception
     assert any("answers are blank" in w.value for w in at.warning)

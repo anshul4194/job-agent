@@ -1,0 +1,108 @@
+# Company tiers used by the Scorer (10 / 7 / 4 points; unlisted = 2).
+# A starting list: edit freely, then `uv run jobagent profile push`,
+# or edit on the dashboard's Companies page.
+# An entry is a name, or {name, aliases} when the company posts under other names.
+
+tier_1:
+  - Google
+  - Microsoft
+  - {name: Amazon, aliases: [AWS, Amazon Web Services]}
+  - Apple
+  - {name: Meta, aliases: [Facebook]}
+  - Netflix
+  - Nvidia
+  - OpenAI
+  - Anthropic
+  - Salesforce
+  - Adobe
+  - Atlassian
+  - Uber
+  - Airbnb
+  - Stripe
+  - LinkedIn
+  - Databricks
+  - Snowflake
+  - ServiceNow
+  - Intuit
+  - Visa
+  - Mastercard
+  - {name: Walmart Global Tech, aliases: [Walmart]}
+  - {name: Goldman Sachs, aliases: [GS]}
+  - {name: JPMorgan Chase, aliases: [JPMorgan, JP Morgan, JPMC]}
+  - The Trade Desk
+  - Flipkart
+  - PhonePe
+  - Razorpay
+  - {name: Swiggy}
+  - {name: Zomato, aliases: [Eternal, Blinkit]}
+  - CRED
+  - Zepto
+  - Meesho
+  - Groww
+  - Zerodha
+
+tier_2:
+  - PayPal
+  - American Express
+  - Booking.com
+  - Expedia
+  - Spotify
+  - Shopify
+  - Workday
+  - Oracle
+  - SAP
+  - Cisco
+  - Intel
+  - Qualcomm
+  - Moloco
+  - AppLovin
+  - Criteo
+  - PubMatic
+  - Magnite
+  - InMobi
+  - Glance
+  - Media.net
+  - Freshworks
+  - Zoho
+  - Postman
+  - BrowserStack
+  - Paytm
+  - Dream11
+  - Myntra
+  - Nykaa
+  - MakeMyTrip
+  - Urban Company
+  - Lenskart
+  - Juspay
+  - ShareChat
+  - Ola
+  - Sprinklr
+  - Rippling
+  - Careem
+  - Grab
+  - Sea Group
+  - Revolut
+  - Wise
+  - Adyen
+  - Personio
+
+tier_3:
+  - Adform
+  - Unity
+  - Smartly.io
+  - Cars24
+  - Spinny
+  - Udaan
+  - Slice
+  - Jupiter
+  - Navi
+  - upGrad
+  - PhysicsWallah
+  - Licious
+  - BigBasket
+  - Delhivery
+  - OYO
+  - Pine Labs
+  - BharatPe
+  - Acko
+  - PolicyBazaar

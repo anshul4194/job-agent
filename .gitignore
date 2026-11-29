@@ -1,0 +1,17 @@
+# Personal data and secrets: never commit
+private/
+.env
+.streamlit/secrets.toml
+browser-profile/
+*.session
+
+# Generated
+output/
+logs/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/

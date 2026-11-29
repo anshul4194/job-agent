@@ -1,0 +1,73 @@
+# Master resume. The single source the Resume tailor starts from.
+# Edit text here; the layout lives in src/jobagent/documents/resume_pdf.py.
+# Render it with:  uv run jobagent resume render
+name: Your Name
+pdf_title: Your Name, Resume
+pdf_subject: Product Manager
+contact:
+  - text: "+91-0000000000"
+  - text: you@example.com
+  - text: linkedin.com/in/your-profile
+    url: https://www.linkedin.com/in/your-profile
+    accent: true
+  - text: Mumbai, Maharashtra
+
+summary: >-
+  Product Manager with 8+ years across ad-tech, B2B SaaS and financial services, the last 4+ in
+  ad-tech owning auction and bidding algorithms alongside data and engineering teams. Works closest
+  to the point where models meet the business: checking ML bid predictions against EPC, A/B testing
+  ad-serving logic and catching bot traffic. Explains algorithm behaviour in plain terms to
+  leadership and sales, and uses LLMs and Claude Code daily to automate recurring analysis.
+
+experience:
+  - company: Affinity Global Advertising
+    location: Mumbai, India
+    roles:
+      - title: Product Manager
+        dates: Jan 2024 – Present
+        groups:
+          - heading: Algorithms, Experimentation & Traffic Quality
+            bullets:
+              - Drove a 50% customer revenue uplift with ML-powered bid prediction for the core auction engine, using A/B tests to grow EPC (earnings per click).
+              - Designed and analyzed A/B tests on the ad-serving algorithm across 50+ grains (publisher x property x merchant x network x country) to find which algorithm returned better EPC per grain.
+              - "Built bot-click detection from IP, user agent and RTB-reported invalid clicks: a bot spike lowers the EPC bid and click share for that network, and the data supports revenue reconciliation."
+              - Lifted customer retention by 27% with an automated link audit that checks 1M+ links daily and flags broken ones before they cost customers revenue.
+          - heading: Product Ownership, Delivery & Strategy
+            bullets:
+              - Scaled product revenue from $69K (2023) to ~$3M (2026 YTD) as owner of the auction algorithm, onboarding, link auditing and billing.
+              - Own the backlog, user stories and acceptance criteria for these modules, and win capacity from a 30-person developer and QA pool shared by 7 PMs.
+              - Turn goals from leadership, sales and finance into technical priorities for engineering and data, and translate model results back into business terms.
+              - Automated billing and AR reconciliation from partner API data, reaching 99% billing accuracy and cutting reconciliation effort by 70%.
+              - Lead strategy for merging two products with distinct customer bases, opening cross-sell and up-sell paths.
+      - title: Associate Product Manager
+        dates: Apr 2022 – Dec 2023
+        groups:
+          - bullets:
+              - Drove a 30% customer revenue uplift by designing a data-driven auction algorithm.
+              - Cut onboarding from 7 days to 1 by integrating 50+ partner APIs into unified campaign and revenue data.
+              - Launched a 0-to-1 B2B SaaS product, winning 19 customers and converting 8 to paid within 7 months.
+  - company: Principal Global Services Pvt. Ltd.
+    location: Pune, India
+    roles:
+      - title: Senior Business Analyst
+        dates: Jul 2016 – Jul 2020
+        groups:
+          - bullets:
+              - Cut underwriting decisions from 1 month to minutes by building an ML scoring model (80% accuracy), adopted as the first layer of the underwriting workflow.
+              - Automated regression testing with Selenium (Java) and VBA macros, improving testing efficiency by 75%.
+              - Turned ambiguous annuity-product requirements from US product and client teams into clear specifications for offshore delivery.
+
+skills:
+  - label: Ad-Tech & Data Science
+    items: [Auction & Bid Optimization, ML Output Evaluation, A/B Testing & Experimentation, EPC Analysis, Bot & Invalid Traffic (IVT) Detection, Predictive Analytics]
+  - label: Data & AI Tools
+    items: [SQL, Python (with Claude Code), LLM-Assisted Analysis, Product Analytics, Data Modelling, ETL Pipelines, REST APIs]
+  - label: Product & Methods
+    items: [Backlog Ownership, User Stories & Acceptance Criteria, Roadmap Prioritization, PRDs, Agile/Scrum, Stakeholder Management, Jira, Confluence, Figma]
+
+education:
+  - bold: MBA
+    rest: NMIMS, Mumbai, 2020 – 2022
+  - bold: B.Tech, Electronics & Telecommunications
+    rest: Army Institute of Technology, Pune, 2011 – 2016
+  - rest: Certified Product Manager, PM School · Google Analytics, Google

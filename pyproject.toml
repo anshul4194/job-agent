@@ -1,0 +1,45 @@
+[project]
+name = "jobagent"
+version = "0.1.0"
+description = "Personal multi-agent job search assistant: find, rank, tailor, apply (with your approval)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyyaml>=6.0",
+    "typer>=0.12",
+    "reportlab>=4.2",
+    "pypdf>=5.0",
+    "supabase>=2.10",
+    "httpx>=0.27",
+    "streamlit>=1.45",
+    "Authlib>=1.3.2",
+    "pandas>=2.2",
+    "openpyxl>=3.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pdfplumber>=0.11", "ruff>=0.6"]
+
+[project.scripts]
+jobagent = "jobagent.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobagent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "E501", "UP042"]  # B008: typer option defaults; E501: formatter owns line length

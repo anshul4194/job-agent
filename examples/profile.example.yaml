@@ -1,0 +1,156 @@
+# Your profile: personal details, job preferences, scoring weights and the answer bank.
+# This is the EXAMPLE copy. Real data lives in private/profile.yaml (git-ignored).
+# Edit here or on the dashboard's Profile page, then keep both in sync with
+#   uv run jobagent profile push    (local -> Supabase)
+#   uv run jobagent profile pull    (Supabase -> local)
+#
+# Answer bank rule: a blank `value` (null) means "not known". The Applicator will
+# stop and ask you instead of guessing.
+
+personal:
+  first_name: Your
+  last_name: Name
+  email: you@example.com
+  phone: "+91-0000000000"
+  linkedin_url: https://www.linkedin.com/in/your-profile
+  city: Mumbai
+  state: Maharashtra
+  country: India
+  portfolio_url: null
+  file_prefix: Your_Name_PM
+
+preferences:
+  target_titles:
+    - Product Manager
+    - Senior Product Manager
+    - AI Product Manager
+    - Technical Product Manager
+  min_years_required: 3
+  max_years_required: 10
+  locations_india: [Bengaluru, Gurugram, Delhi, Noida, Hyderabad, Pune, Mumbai]
+  locations_abroad: [United States, Singapore, United Kingdom, Dubai, Netherlands, Ireland]
+  remote_ok: true
+  min_salary_inr_lpa: 40
+  abroad_salary_note: market rate
+  prefer_top_tier: true
+  exclude_companies: []
+  exclude_keywords: [intern, internship, associate product manager, APM]
+  max_job_age_days: 14
+  daily_min_new_jobs: 10
+
+score_weights:
+  role_fit: 35
+  skills_domain: 25
+  seniority: 15
+  location: 10
+  company_tier: 10
+  freshness: 5
+
+answers:
+  # ---- Known from your resume
+  - key: total_experience_years
+    question: Total years of professional experience
+    value: "8"
+    match: [total experience, years of experience, how many years]
+  - key: pm_experience_years
+    question: Years of product management experience
+    value: "4"
+    match: [product management experience, years as a product manager]
+  - key: current_company
+    question: Current employer
+    value: Your Company
+    match: [current company, current employer, present employer]
+  - key: current_title
+    question: Current job title
+    value: Product Manager
+    match: [current title, current designation, current role]
+  - key: current_location
+    question: Current location
+    value: Mumbai, Maharashtra, India
+    match: [current location, where are you based, current city]
+  - key: willing_to_relocate
+    question: Willing to relocate?
+    value: "Yes"
+    match: [relocate, relocation]
+  - key: highest_education
+    question: Highest qualification
+    value: MBA, NMIMS Mumbai, 2022
+    match: [highest qualification, highest education, degree]
+  - key: linkedin
+    question: LinkedIn profile URL
+    value: https://www.linkedin.com/in/your-profile
+    match: [linkedin]
+
+  # ---- Please fill these in (dashboard Profile page or here)
+  - key: current_ctc_lpa
+    question: Current CTC in INR lakhs per annum (fixed + variable)
+    value: null
+    match: [current ctc, current salary, current compensation]
+  - key: expected_ctc_lpa
+    question: Expected CTC in INR lakhs per annum
+    value: null
+    match: [expected ctc, expected salary, salary expectation]
+  - key: notice_period_days
+    question: Notice period in days
+    value: null
+    match: [notice period]
+  - key: serving_notice
+    question: Are you currently serving notice? (Yes/No)
+    value: null
+    match: [serving notice]
+  - key: earliest_start
+    question: Earliest date you can join
+    value: null
+    match: [earliest start, joining date, when can you start, available to start]
+  - key: date_of_birth
+    question: Date of birth (only filled where a form requires it)
+    value: null
+    match: [date of birth, dob]
+  - key: gender
+    question: Gender (or "Prefer not to say")
+    value: null
+    match: [gender]
+  - key: indian_work_authorization
+    question: Authorized to work in India without sponsorship? (Yes/No)
+    value: null
+    match: [authorized to work in india, work authorization india]
+  - key: sponsorship_us
+    question: Will you need visa sponsorship to work in the US? (Yes/No)
+    value: null
+    match: [sponsorship, visa, authorized to work in the united states]
+  - key: sponsorship_uk
+    question: Will you need visa sponsorship to work in the UK? (Yes/No)
+    value: null
+    match: [sponsorship, visa, right to work in the uk]
+  - key: sponsorship_singapore
+    question: Will you need an employment pass for Singapore? (Yes/No)
+    value: null
+    match: [employment pass, sponsorship singapore]
+  - key: sponsorship_uae
+    question: Will you need a UAE work visa? (Yes/No)
+    value: null
+    match: [uae visa, sponsorship uae]
+  - key: sponsorship_eu
+    question: Will you need sponsorship for the Netherlands or Ireland? (Yes/No)
+    value: null
+    match: [eu work permit, sponsorship netherlands, sponsorship ireland]
+  - key: passport
+    question: Do you hold a valid passport? (Yes/No)
+    value: null
+    match: [passport]
+  - key: languages
+    question: Languages you speak, with proficiency
+    value: null
+    match: [languages]
+  - key: portfolio_url
+    question: Portfolio or personal website (leave blank if none)
+    value: null
+    match: [portfolio, website, personal site]
+  - key: disability
+    question: Disability disclosure (or "Prefer not to say")
+    value: null
+    match: [disability]
+  - key: how_heard
+    question: Default answer to "How did you hear about us?"
+    value: null
+    match: [how did you hear, source of application]

@@ -1,0 +1,13 @@
+# Used by Streamlit Community Cloud (it reads the requirements file next to the entry point).
+# Keep in step with pyproject.toml. The app imports jobagent from ../src directly.
+streamlit>=1.45
+Authlib>=1.3.2
+supabase>=2.10
+pydantic>=2.8
+pydantic-settings>=2.4
+pyyaml>=6.0
+pandas>=2.2
+openpyxl>=3.1
+reportlab>=4.2
+pypdf>=5.0
+httpx>=0.27

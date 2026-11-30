@@ -10,17 +10,14 @@ from jobagent.agents.base import Agent, AgentContext, AgentResult
 from jobagent.config import OUTPUT_DIR
 from jobagent.documents.resume_pdf import page_count, render_resume
 from jobagent.models import EventKind, Profile, Resume, Task, TaskType
-from jobagent.profile_store import load_master_resume, load_profile
+from jobagent.profile_store import current_profile_and_resume as _current
 
 EXPECTED_PAGES = 2
 
 
 def current_profile_and_resume(ctx: AgentContext) -> tuple[Profile, Resume]:
     """Supabase copy when there is one (edited from the dashboard), else the local YAML."""
-    row = ctx.store.get_profile()
-    if row:
-        return Profile(**row["data"]), Resume(**row["resume"])
-    return load_profile(), load_master_resume()
+    return _current(ctx.store)
 
 
 class ResumeTailorAgent(Agent):

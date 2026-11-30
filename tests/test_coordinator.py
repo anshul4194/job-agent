@@ -22,10 +22,10 @@ def test_ping_roundtrip(store):
 
 def test_unbuilt_agent_fails_without_retry(store):
     c = Coordinator(store=store, worker="test")
-    row = store.enqueue(new_task(TaskType.SCAN, "test"))
+    row = store.enqueue(new_task(TaskType.COVER_LETTER, "test"))
     c.run_once()
     t = store.get_task(row["id"])
-    assert t["state"] == "failed" and "phase 2" in t["error"]
+    assert t["state"] == "failed" and "phase 3" in t["error"]
     assert c.run_once() is None
 
 

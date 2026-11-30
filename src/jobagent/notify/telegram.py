@@ -31,3 +31,22 @@ def send(text: str) -> bool:
     except httpx.HTTPError as e:
         log.warning("Telegram send failed: %s", e)
         return False
+
+
+def get_updates(offset: int | None = None) -> list[dict]:
+    """New messages to the bot (short poll). Empty when Telegram isn't configured or is down."""
+    s = get_settings()
+    if not s.telegram_ready:
+        return []
+    params: dict = {"timeout": 0, "allowed_updates": '["message"]'}
+    if offset is not None:
+        params["offset"] = offset
+    try:
+        r = httpx.get(
+            f"https://api.telegram.org/bot{s.telegram_bot_token}/getUpdates", params=params, timeout=15
+        )
+        r.raise_for_status()
+        return r.json().get("result", [])
+    except httpx.HTTPError as e:
+        log.warning("Telegram getUpdates failed: %s", e)
+        return []

@@ -26,6 +26,11 @@ uv run jobagent profile pull              # Supabase -> private/*.yaml
 uv run jobagent resume render             # master resume -> output/master/
 uv run jobagent worker                    # run the laptop worker (Ctrl+C to stop)
 uv run jobagent worker --once --offline   # one task against an in-memory store
+uv run jobagent task scan [-s naukri]     # queue a scan (all sources, or some)
+uv run jobagent scout try <source>       # run one source now, print results, save nothing
+uv run jobagent browser login            # sign the agents' Chrome in to LinkedIn / Naukri
+uv run jobagent gmail auth               # one-time Gmail sign-in (read-only)
+uv run jobagent link check <url>         # Safety guard verdict for one link
 uv run streamlit run dashboard/app.py     # dashboard on http://localhost:8501
 uv run pytest                             # tests
 uv run ruff check --fix && uv run ruff format   # lint + format
@@ -51,6 +56,9 @@ Telegram (ph. 2) ─┼─> tasks table ─────┤
 - `src/jobagent/profile_store.py`: loads `private/profile.yaml`, `private/resume/master.yaml`, `config/companies.yaml`.
 - `supabase/migrations/`: SQL, applied by hand in the Supabase SQL editor, in order. Never edit an applied migration; add a new numbered file.
 - `dashboard/app.py`: Streamlit, four pages (Jobs, Profile, Companies, Activity). Buttons only queue tasks.
+- `src/jobagent/browser/`: the agents' Chrome. `AgentBrowser.goto` is the only way to load a page: it runs the Safety guard, charges the LinkedIn budget and stops on security checks.
+- `src/jobagent/llm.py`: `gemini_json(prompt, Model)`, paced for the free tier. Agents call the LLM through a module-level function (`extract`, `rate`) that tests monkeypatch.
+- `src/jobagent/schedule.py`, `notify/commands.py`: the 8 AM scan and Telegram commands, run by the worker every 30 s.
 
 ## Adding or changing an agent
 
@@ -59,7 +67,7 @@ Telegram (ph. 2) ─┼─> tasks table ─────┤
 3. Register it in `agents/__init__.py` (`ALL_AGENTS`). Each TaskType must map to exactly one agent; `tests/test_coordinator.py` checks this.
 4. Raise `NeedsUser(question, url=..., screenshot_path=...)` whenever a human is needed. Raise `NotBuiltYet` for unfinished paths.
 5. Log with `ctx.log(self.name, message, kind=EventKind..., task=task)`. Use `EventKind.SECURITY` for anything the Safety guard blocks.
-6. Add tests using the `store` fixture (a `MemoryStore`). Network, browser and LLM calls must be behind a small function you can monkeypatch.
+6. Add tests using the `store` fixture (a `MemoryStore`; `pstore` adds a synthetic profile). Network, browser and LLM calls must be behind a small function you can monkeypatch. `tests/conftest.py` seals every test off from the browser, Gemini, Telegram, Gmail and HTTP; a test that reaches one fails with `OutsideWorld`. Keep it that way: a test once opened the real LinkedIn.
 
 ## Conventions
 

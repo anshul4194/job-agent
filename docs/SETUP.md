@@ -1,6 +1,6 @@
 # Setup (Windows)
 
-About 30 to 45 minutes, once. Everything here is free. Do steps 0 to 5 now. Steps 6 and 7 can wait until phase 2.
+About 30 to 45 minutes, once. Everything here is free. Do steps 0 to 6 first. Step 7 turns on phase 2 (finding jobs). Step 8 can wait until phase 4.
 
 After each step, run `uv run jobagent doctor`: it shows what's done (OK), what's left (TODO) and what's broken (FAIL).
 
@@ -104,6 +104,40 @@ The page address is public, but only the emails in `allowed_emails` can get past
 - **Anthropic API key**: https://console.anthropic.com > API keys. Put it in `.env` as `ANTHROPIC_API_KEY`. Set a monthly spend limit (for example $10) under Billing.
 - **Gmail API**: in the same Google Cloud project, enable the **Gmail API**, then create an OAuth client of type **Desktop app** and download its JSON to `private/gmail_client.json`. Phase 2 walks you through the one-time sign-in.
 
-## 7. Bitwarden (before phase 4)
+## 7. Phase 2: let the agents look for jobs
+
+After step 6:
+
+1. **Database update.** In Supabase, open **SQL Editor > New query**, paste the whole of `supabase/migrations/0002_seen_postings.sql`, and click **Run**.
+2. **Safe Browsing** (checks links against Google's list of phishing and malware sites). Gemini keys from AI Studio don't work for this, so make a separate key:
+   1. In https://console.cloud.google.com, pick your `job-agent` project, open **APIs & Services > Library**, search for **Safe Browsing API** and click **Enable**.
+   2. Open **APIs & Services > Credentials > Create credentials > API key**. Click **Edit API key**, under **API restrictions** choose **Restrict key > Safe Browsing API**, and save.
+   3. Put it in `.env` as `SAFE_BROWSING_API_KEY=...`, then check it:
+      ```powershell
+      uv run jobagent link check https://example.com
+      ```
+      It should end with `Safe Browsing: reachable`. Without a working key, links are still checked by the rules (look-alike domains, IP addresses, file types, short links), just not against Google's list.
+3. **The agents' Chrome.** The agents use their own Chrome profile (in `browser-profile/`, never committed), separate from your everyday Chrome. Sign in once:
+   ```powershell
+   uv run jobagent browser login
+   ```
+   A Chrome window opens with LinkedIn and Naukri. Sign in to both (tick "remember me"), then close the window. Do this again if a scan reports "wants a sign-in".
+4. **Gmail.** `uv run jobagent gmail auth` opens your browser. Choose your account and allow **read-only** access. Google may warn that the app is unverified: that's your own app, so click **Advanced > Go to job-agent**. Phase 3 will ask once more, to add drafts.
+5. **Check:** `uv run jobagent doctor` should show OK under "Phase 2".
+6. **Try each source** (this prints what it finds and saves nothing):
+   ```powershell
+   uv run jobagent scout try protocoljobs
+   uv run jobagent scout try iimjobs
+   uv run jobagent scout try naukri
+   uv run jobagent scout try gmail
+   uv run jobagent scout try linkedin_jobs     # uses about 4 of today's 60 LinkedIn page views
+   uv run jobagent scout try linkedin_posts    # about 2 more
+   ```
+   A Chrome window opens and browses at human speed. Leave it alone until it closes. To keep it out of your way, set `BROWSER_OFFSCREEN=true` in `.env`.
+7. **First full scan:** with the worker running, press **Scan now** on the dashboard (or send `/scan` to your bot). Parsing and scoring take a few minutes (Gemini's free tier allows about 13 calls a minute), then the top 10 arrive on Telegram.
+
+From then on the worker queues a scan every morning at 8 AM IST, or as soon as the laptop wakes after 8.
+
+## 8. Bitwarden (before phase 4)
 
 Create a free account at https://bitwarden.com and install the phone app and browser extension. Phase 4 installs the Bitwarden command-line tool so the applicator can save the logins it creates. You'll see them in the Bitwarden app on any device.

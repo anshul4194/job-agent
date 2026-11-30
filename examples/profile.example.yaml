@@ -46,6 +46,18 @@ score_weights:
   company_tier: 10
   freshness: 5
 
+# Where the Scout looks (phase 2). Every key is optional; these are the defaults.
+# Full list: ScoutSettings in src/jobagent/models.py.
+scout:
+  sources: [linkedin_posts, linkedin_jobs, gmail, naukri, iimjobs, protocoljobs]
+  linkedin_job_locations: [India]
+  linkedin_post_queries: ["hiring product manager", "hiring senior product manager"]
+  linkedin_max_sessions_per_day: 2
+  linkedin_max_page_views_per_day: 60
+  naukri_search_urls: []     # empty = one search per target title, last 24 hours
+  iimjobs_search_urls: []    # empty = one search per target title
+  board_details_per_source: 15
+
 answers:
   # ---- Known from your resume
   - key: total_experience_years

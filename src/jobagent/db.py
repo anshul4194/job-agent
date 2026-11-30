@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import mimetypes
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -48,6 +48,8 @@ class Store(Protocol):
     def get_job(self, job_id: str) -> dict[str, Any] | None: ...
     def upsert_job(self, job: Job) -> dict[str, Any]: ...
     def update_job(self, job_id: str, fields: dict[str, Any]) -> None: ...
+    def find_job(self, dedupe_key: str) -> dict[str, Any] | None: ...
+    def list_jobs_since(self, since_iso: str) -> list[dict[str, Any]]: ...
     # tasks
     def enqueue(self, task: Task) -> dict[str, Any]: ...
     def claim_next_task(self, worker: str, types: list[str] | None = None) -> dict[str, Any] | None: ...
@@ -57,6 +59,11 @@ class Store(Protocol):
     def requeue_task(self, task_id: str, error: str) -> None: ...
     def list_tasks(self, limit: int = 100) -> list[dict[str, Any]]: ...
     def get_task(self, task_id: str) -> dict[str, Any] | None: ...
+    def count_queued_tasks(self, types: list[str]) -> int: ...
+    def tasks_since(self, type: str, since_iso: str) -> list[dict[str, Any]]: ...
+    # postings the Scout has already handed on
+    def recent_seen_urls(self, days: int = 30) -> set[str]: ...
+    def mark_seen(self, urls: list[str], source: str) -> None: ...
     # events
     def log_event(self, event: Event) -> None: ...
     def list_events(self, kind: str | None = None, limit: int = 200) -> list[dict[str, Any]]: ...
@@ -113,6 +120,20 @@ class SupabaseStore:
     def update_job(self, job_id, fields):
         self.client.table("jobs").update(_clean(fields)).eq("id", job_id).execute()
 
+    def find_job(self, dedupe_key):
+        rows = self.client.table("jobs").select("*").eq("dedupe_key", dedupe_key).execute().data
+        return rows[0] if rows else None
+
+    def list_jobs_since(self, since_iso):
+        return (
+            self.client.table("jobs")
+            .select("*")
+            .gte("created_at", since_iso)
+            .order("score", desc=True, nullsfirst=False)
+            .execute()
+            .data
+        )
+
     # tasks ---------------------------------------------------------------- #
     def enqueue(self, task):
         row = _clean(task.model_dump(exclude_none=True, exclude={"id", "created_at", "attempts"}))
@@ -138,6 +159,53 @@ class SupabaseStore:
     def get_task(self, task_id):
         rows = self.client.table("tasks").select("*").eq("id", task_id).execute().data
         return rows[0] if rows else None
+
+    def count_queued_tasks(self, types):
+        res = (
+            self.client.table("tasks")
+            .select("id", count="exact")
+            .eq("state", "queued")
+            .in_("type", types)
+            .execute()
+        )
+        return res.count or 0
+
+    def tasks_since(self, type, since_iso):
+        return (
+            self.client.table("tasks")
+            .select("*")
+            .eq("type", type)
+            .gte("created_at", since_iso)
+            .order("created_at")
+            .execute()
+            .data
+        )
+
+    # seen postings --------------------------------------------------------- #
+    def recent_seen_urls(self, days=30):
+        since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+        urls: set[str] = set()
+        page = 1000  # PostgREST returns at most 1000 rows per request
+        for start in range(0, 100_000, page):
+            rows = (
+                self.client.table("seen_postings")
+                .select("url")
+                .gte("first_seen", since)
+                .range(start, start + page - 1)
+                .execute()
+                .data
+            )
+            urls |= {r["url"] for r in rows}
+            if len(rows) < page:
+                break
+        return urls
+
+    def mark_seen(self, urls, source):
+        rows = [{"url": u, "source": source} for u in dict.fromkeys(urls) if u]
+        for i in range(0, len(rows), 200):
+            self.client.table("seen_postings").upsert(
+                rows[i : i + 200], on_conflict="url", ignore_duplicates=True
+            ).execute()
 
     # events --------------------------------------------------------------- #
     def log_event(self, event):
@@ -186,6 +254,7 @@ class MemoryStore:
         self.events: list[dict] = []
         self.workers: dict[str, dict] = {}
         self.files: dict[str, bytes] = {}
+        self.seen: dict[str, dict] = {}
 
     def get_profile(self):
         return self.profile
@@ -219,6 +288,13 @@ class MemoryStore:
     def update_job(self, job_id, fields):
         self.jobs[job_id].update(_clean(fields))
 
+    def find_job(self, dedupe_key):
+        return next((j for j in self.jobs.values() if j["dedupe_key"] == dedupe_key), None)
+
+    def list_jobs_since(self, since_iso):
+        rows = [j for j in self.jobs.values() if j["created_at"] >= since_iso]
+        return sorted(rows, key=lambda j: -(j.get("score") or -1))
+
     def enqueue(self, task):
         row = _clean(task.model_dump())
         row.update(id=str(uuid.uuid4()), created_at=_now(), state=TaskState.QUEUED.value, attempts=0)
@@ -246,6 +322,22 @@ class MemoryStore:
 
     def get_task(self, task_id):
         return self.tasks.get(task_id)
+
+    def count_queued_tasks(self, types):
+        return sum(t["state"] == "queued" and t["type"] in types for t in self.tasks.values())
+
+    def tasks_since(self, type, since_iso):
+        rows = [t for t in self.tasks.values() if t["type"] == type and t["created_at"] >= since_iso]
+        return sorted(rows, key=lambda t: t["created_at"])
+
+    def recent_seen_urls(self, days=30):
+        since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+        return {u for u, r in self.seen.items() if r["first_seen"] >= since}
+
+    def mark_seen(self, urls, source):
+        for u in urls:
+            if u and u not in self.seen:
+                self.seen[u] = {"url": u, "source": source, "first_seen": _now()}
 
     def log_event(self, event):
         row = _clean(event.model_dump())

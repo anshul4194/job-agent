@@ -15,7 +15,7 @@ from __future__ import annotations
 import io
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -94,6 +94,13 @@ def queue(task_type: TaskType, job_id: str | None = None, **payload) -> None:
     st.toast("Queued. Your laptop will pick it up.")
 
 
+def _ist(iso: str | None) -> str:
+    if not iso:
+        return ""
+    t = datetime.fromisoformat(iso.replace("Z", "+00:00")) + timedelta(hours=5, minutes=30)
+    return f"{t:%d %b %H:%M} IST"
+
+
 def load_profile_row() -> tuple[Profile, Resume] | None:
     row = store().get_profile()
     if not row:
@@ -133,10 +140,18 @@ def page_jobs() -> None:
     )
 
     b1, b2 = st.columns(2)
-    b1.button("Scan now", disabled=True, help="Arrives in phase 2", use_container_width=True)
+    if b1.button(
+        "Scan now", help="Find new jobs now. The list arrives on Telegram.", use_container_width=True
+    ):
+        queue(TaskType.SCAN)
+    last = next((t for t in store().list_tasks(50) if t["type"] == TaskType.SCAN.value), None)
+    if last:
+        st.caption(
+            f"Last scan: {last['state']}, requested {_ist(last['created_at'])} by {last['requested_by']}"
+        )
 
     if not jobs:
-        st.info("No jobs yet. Scanning arrives in phase 2. You can add one by hand below to try the table.")
+        st.info("No jobs yet. Press Scan now, or wait for the 8 AM scan. You can also add one by hand below.")
     else:
         df = pd.DataFrame(jobs)
         for col in JOB_COLUMNS:

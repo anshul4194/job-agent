@@ -6,8 +6,12 @@ jobagent profile push         upload profile, resume and company tiers to Supaba
 jobagent profile pull         download the Supabase profile into private/ (after phone edits)
 jobagent resume render        render the master resume to output/master/
 jobagent worker               run the coordinator loop (the laptop worker)
-jobagent task ping|render     queue a test task
+jobagent task ping|render|scan  queue a task
 jobagent telegram test        send a test message
+jobagent browser login        open the agents' Chrome to sign in to LinkedIn and Naukri
+jobagent gmail auth           one-time Gmail sign-in (read-only)
+jobagent scout try <source>   run one source now and print what it finds (nothing is saved)
+jobagent link check <url>     ask the Safety guard about a link
 """
 
 from __future__ import annotations
@@ -30,6 +34,14 @@ profile_app = typer.Typer(no_args_is_help=True, help="Your profile, answer bank 
 resume_app = typer.Typer(no_args_is_help=True, help="Resume rendering.")
 task_app = typer.Typer(no_args_is_help=True, help="Queue tasks by hand (for testing).")
 telegram_app = typer.Typer(no_args_is_help=True, help="Telegram alerts.")
+browser_app = typer.Typer(no_args_is_help=True, help="The agents' own Chrome profile.")
+gmail_app = typer.Typer(no_args_is_help=True, help="Gmail access (read-only in phase 2).")
+scout_app = typer.Typer(no_args_is_help=True, help="Try Scout sources by hand.")
+link_app = typer.Typer(no_args_is_help=True, help="Safety guard.")
+app.add_typer(browser_app, name="browser")
+app.add_typer(gmail_app, name="gmail")
+app.add_typer(scout_app, name="scout")
+app.add_typer(link_app, name="link")
 app.add_typer(profile_app, name="profile")
 app.add_typer(resume_app, name="resume")
 app.add_typer(task_app, name="task")
@@ -51,7 +63,7 @@ def _bad(msg: str) -> None:
 # --------------------------------------------------------------------------- doctor
 @app.command()
 def doctor() -> None:
-    """Check that everything phase 1 needs is in place."""
+    """Check setup: files, services, and the phase 2 browser, Gmail and budget."""
     from jobagent.documents.resume_pdf import FONT_DIR
     from jobagent.profile_store import load_companies, load_master_resume, load_profile
 
@@ -99,6 +111,41 @@ def doctor() -> None:
     (_ok if s.anthropic_api_key else _warn)(
         "Anthropic key" + ("" if s.anthropic_api_key else " missing (needed in phase 3)")
     )
+
+    typer.echo("Phase 2")
+    from jobagent.browser.budget import LinkedInBudget
+    from jobagent.browser.session import browser_profile_exists
+    from jobagent.config import GMAIL_CLIENT_PATH, GMAIL_TOKEN_PATH
+
+    if s.supabase_ready:
+        try:
+            from jobagent.db import get_store
+
+            get_store().recent_seen_urls(1)
+            _ok("migration 0002 (seen_postings) applied")
+        except Exception:  # noqa: BLE001
+            _bad("run supabase/migrations/0002_seen_postings.sql in the Supabase SQL editor")
+    from jobagent.agents.safety_guard.guard import safe_browsing_status
+
+    sb = safe_browsing_status()
+    (_ok if sb == "ready" else _warn)(
+        "Safe Browsing ready"
+        if sb == "ready"
+        else f"Safe Browsing {sb}: links checked by rules only (SETUP step 7)"
+    )
+    (_ok if browser_profile_exists() else _warn)(
+        "agent browser profile exists"
+        if browser_profile_exists()
+        else "agent browser not set up: run `jobagent browser login` and sign in to LinkedIn"
+    )
+    if GMAIL_TOKEN_PATH.exists():
+        _ok("Gmail signed in")
+    elif GMAIL_CLIENT_PATH.exists():
+        _warn("Gmail client found but not signed in: run `jobagent gmail auth`")
+    else:
+        _warn("Gmail client missing: docs/SETUP.md step 6, then `jobagent gmail auth`")
+    b = LinkedInBudget()
+    typer.echo(f"        LinkedIn today: {b.sessions} sessions, {b.views} page views")
 
 
 # --------------------------------------------------------------------------- profile
@@ -188,6 +235,19 @@ def task_ping() -> None:
     typer.echo(f"Queued ping {row['id']}.")
 
 
+@task_app.command("scan")
+def task_scan(
+    source: list[str] = typer.Option([], "--source", "-s", help="Only these sources (repeatable)"),
+) -> None:
+    """Queue a scan, the same as the dashboard's Scan now button."""
+    from jobagent.db import get_store, new_task
+    from jobagent.models import TaskType
+
+    payload = {"sources": source} if source else {}
+    row = get_store().enqueue(new_task(TaskType.SCAN, "cli", **payload))
+    typer.echo(f"Queued scan {row['id']}.")
+
+
 @task_app.command("render")
 def task_render() -> None:
     """Queue a master-resume render (the same thing the dashboard button does)."""
@@ -206,6 +266,115 @@ def telegram_test() -> None:
 
     sent = telegram.send("Job Agent: Telegram is connected.")
     typer.echo("Sent." if sent else "Not sent: check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env.")
+
+
+# --------------------------------------------------------------------------- browser
+@browser_app.command("login")
+def browser_login(
+    url: list[str] = typer.Option(
+        [
+            "https://www.linkedin.com/login",
+            "https://www.naukri.com/nlogin/login",
+            "https://www.iimjobs.com/",
+            "https://app.protocoljobs.ai/dashboard",
+        ],
+        "--url",
+        help="Pages to open (repeatable)",
+    ),
+) -> None:
+    """Open the agents' Chrome so you can sign in. Close the window when done.
+
+    This is plain Chrome, not driven by Playwright, so "Sign in with Google" works
+    (Google refuses sign-in in automated browsers). Scans reuse the saved sessions.
+    """
+    import subprocess
+
+    from jobagent.browser.session import chrome_executable
+    from jobagent.config import BROWSER_PROFILE_DIR
+
+    exe = chrome_executable()
+    if exe is None:
+        raise typer.Exit("Google Chrome not found. Install it, or set BROWSER_CHANNEL= to use Chromium.")
+    BROWSER_PROFILE_DIR.mkdir(exist_ok=True)
+    typer.echo("Sign in to each site in the Chrome window that opens (Google sign-in is fine).")
+    typer.echo("Don't run a scan meanwhile. Close the window when you're done.")
+    subprocess.run(
+        [exe, f"--user-data-dir={BROWSER_PROFILE_DIR}", "--no-first-run", "--new-window", *url],
+        check=False,
+    )
+    typer.echo("Saved. The agents will use these sign-ins.")
+
+
+# --------------------------------------------------------------------------- gmail
+@gmail_app.command("auth")
+def gmail_auth() -> None:
+    """One-time Gmail sign-in (read-only). Opens your browser."""
+    from jobagent import gmail
+
+    gmail.authorize()
+    typer.echo("Gmail signed in (read-only).")
+
+
+# --------------------------------------------------------------------------- scout
+@scout_app.command("try")
+def scout_try(
+    source: str = typer.Argument(
+        ..., help="linkedin_posts, linkedin_jobs, gmail, naukri, iimjobs, protocoljobs"
+    ),
+    show: int = typer.Option(5, help="How many postings to print"),
+) -> None:
+    """Run one source now and print what it finds. Nothing is saved or queued.
+
+    LinkedIn sources do count against today's LinkedIn budget.
+    """
+    from jobagent.agents.base import AgentContext
+    from jobagent.agents.scout.sources import SOURCES, ScanSession
+    from jobagent.db import MemoryStore, get_store
+    from jobagent.profile_store import current_profile_and_resume
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if source not in SOURCES:
+        raise typer.BadParameter(f"choose one of {', '.join(SOURCES)}")
+    real = get_store()
+    profile, _ = current_profile_and_resume(real)
+    scratch = MemoryStore()
+    ctx = AgentContext(store=scratch, settings=get_settings(), worker="cli")
+    try:
+        known = real.recent_seen_urls()
+    except Exception:  # noqa: BLE001 - migration 0002 not applied yet: treat everything as new
+        known = set()
+    scan = ScanSession(ctx, profile, known_urls=known)
+    try:
+        found = SOURCES[source].collect(scan)
+    finally:
+        scan.close()
+    typer.echo(f"{len(found)} new postings from {source}.")
+    for p in found[:show]:
+        typer.echo("-" * 80)
+        typer.echo(f"{p.source_url}")
+        typer.echo(f"  hints: {p.company} | {p.title} | {p.location} | posted {p.posted_at}")
+        typer.echo(f"  links: {p.urls[:5]}")
+        typer.echo("  " + p.text[:800].replace(chr(10), chr(10) + "  "))
+    for e in scratch.list_events():
+        typer.echo(f"[{e['kind']}] {e['agent']}: {e['message']} {e.get('url') or ''}")
+
+
+# --------------------------------------------------------------------------- link
+@link_app.command("check")
+def link_check(url: str) -> None:
+    """Ask the Safety guard about one link (rules, short-link expansion, Safe Browsing)."""
+    from jobagent.agents.safety_guard.guard import check_url, safe_browsing_status
+
+    v = check_url(url)
+    if v.ok:
+        typer.secho(f"OK  {v.url}" + ("  (known job site)" if v.known_good else ""), fg="green")
+    else:
+        typer.secho(f"BLOCKED  {v.reason}", fg="red")
+    status = safe_browsing_status()
+    typer.echo(
+        "Safe Browsing: "
+        + ("reachable" if status == "ready" else f"{status} (links are checked by rules only)")
+    )
 
 
 if __name__ == "__main__":

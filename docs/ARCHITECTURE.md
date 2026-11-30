@@ -37,6 +37,7 @@ A Streamlit dashboard (phone and laptop, behind Google sign-in) and a worker on 
 | Safety guard | library, no tasks | 2 | Google Safe Browsing, rules |
 | Parser | `parse` | 2 | Gemini Flash |
 | Scorer | `score` | 2 | Gemini Flash |
+| Digest | `digest` | 2 | Telegram |
 | Cover letter | `cover_letter` | 3 | Claude Sonnet |
 | Outreach | `outreach`, `find_referrals` | 3 | Gmail API (drafts), Playwright, Claude |
 | Applicator | `apply`, `submit` | 4 | Playwright, Claude, Bitwarden CLI |
@@ -46,7 +47,9 @@ Each agent's folder README has its detailed design.
 
 ## Typical flows
 
-**Daily scan (phase 2).** 8 AM: schedule queues `scan` → Scout visits each source and queues one `parse` per posting (links checked by the Safety guard first) → Parser structures it, merges duplicates, queues `score` → Scorer writes score and reason → the Jobs table shows the ranked list, and Telegram sends the top 10.
+**Daily scan (phase 2).** 8 AM IST (or the first worker check after it): the worker queues `scan` → Scout visits each source and queues one `parse` per posting (links checked by the Safety guard first, URLs remembered in `seen_postings`), then one `digest` → Parser structures each posting, drops what breaks your filters, merges duplicates, queues `score` → Scorer writes score and reason → `digest` waits until parsing and scoring are done, then Telegram gets the top 10. The Jobs table shows the ranked list.
+
+**Scan now.** The dashboard button, Telegram `/scan` and `jobagent task scan` all queue the same `scan` task. The worker reads Telegram commands every 30 seconds.
 
 **Apply (phase 4).** Anshul clicks Apply → `apply` task → Applicator fills the form; on anything unclear it raises `NeedsUser` (job status "Needs you", Telegram alert) → when complete, job status "Ready to submit" with screenshots → Anshul taps Approve → `submit` task → Applicator re-checks the page and submits → "Applied".
 
@@ -70,6 +73,7 @@ See `supabase/migrations/0001_init.sql` for the exact schema.
 | `tasks` | The queue. `claim_next_task()` hands each task to exactly one worker (`for update skip locked`) |
 | `events` | Log: `info`, `stuck`, `security`, `error` |
 | `workers` | Heartbeat, so the dashboard can show "laptop online" |
+| `seen_postings` | Every posting URL the Scout has handed on, so later scans skip it (migration 0002) |
 
 Storage bucket `documents` (private): `resumes/master/`, later `resumes/<job>/`, `cover_letters/`, `screenshots/`.
 

@@ -75,3 +75,20 @@ def company_tier(company: str, tiers: list[CompanyTier]) -> int | None:
         if key in {_norm(t.name), *(_norm(a) for a in t.aliases)}:
             return t.tier
     return None
+
+
+# --------------------------------------------------------------------------- run-time copies
+def current_profile_and_resume(store: Any) -> tuple[Profile, Resume]:
+    """Supabase copy when there is one (edited from the dashboard), else the local YAML."""
+    row = store.get_profile()
+    if row:
+        return Profile(**row["data"]), Resume(**row["resume"])
+    return load_profile(), load_master_resume()
+
+
+def current_companies(store: Any) -> list[CompanyTier]:
+    """Company tiers from Supabase (the dashboard's Companies page), else config/companies.yaml."""
+    rows = store.get_company_tiers()
+    if rows:
+        return [CompanyTier(name=r["name"], tier=r["tier"], aliases=r.get("aliases") or []) for r in rows]
+    return load_companies()

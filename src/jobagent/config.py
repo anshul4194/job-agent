@@ -21,6 +21,10 @@ PROFILE_PATH = PRIVATE_DIR / "profile.yaml"
 MASTER_RESUME_PATH = PRIVATE_DIR / "resume" / "master.yaml"
 ORIGINAL_RESUME_PDF = PRIVATE_DIR / "resume" / "original.pdf"
 COMPANIES_PATH = CONFIG_DIR / "companies.yaml"
+BROWSER_PROFILE_DIR = ROOT / "browser-profile"  # git-ignored: the agents' own Chrome sign-ins
+STATE_DIR = LOG_DIR / "state"  # git-ignored: small local state (LinkedIn budget, Telegram offset)
+GMAIL_CLIENT_PATH = PRIVATE_DIR / "gmail_client.json"  # OAuth "Desktop app" client from Google Cloud
+GMAIL_TOKEN_PATH = PRIVATE_DIR / "gmail_token.json"  # written by `jobagent gmail auth`
 
 STORAGE_BUCKET = "documents"  # Supabase Storage bucket for PDFs and screenshots
 
@@ -34,8 +38,24 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     gemini_api_key: str | None = None
     anthropic_api_key: str | None = None
+    gemini_model: str = "gemini-flash-latest"
+    # Used for the remaining tries when the main model is overloaded (503) or times out.
+    gemini_fallback_model: str = "gemini-flash-lite-latest"
+    # Google Safe Browsing (Google Cloud API key with "Safe Browsing API" enabled).
+    # Falls back to GEMINI_API_KEY, which works if that key's project has the API enabled.
+    safe_browsing_api_key: str | None = None
     worker_name: str = "laptop"
     poll_seconds: float = 5.0
+    # Browser: headed by default, LinkedIn is quicker to flag headless Chrome.
+    browser_headless: bool = False
+    browser_channel: str = "chrome"  # "chrome" = your installed Chrome; "" = Playwright's Chromium
+    browser_offscreen: bool = False  # open the agents' window off-screen so it doesn't cover your work
+    dashboard_url: str | None = None  # added to the Telegram digest, e.g. https://<app>.streamlit.app
+    scan_hour_ist: int = 8  # the daily scan is queued at this hour (IST), or on the first poll after it
+
+    @property
+    def safe_browsing_key(self) -> str | None:
+        return self.safe_browsing_api_key or self.gemini_api_key
 
     @property
     def supabase_ready(self) -> bool:

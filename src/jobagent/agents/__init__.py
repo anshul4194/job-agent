@@ -9,6 +9,7 @@ from __future__ import annotations
 from jobagent.agents.applicator import ApplicatorAgent
 from jobagent.agents.base import Agent, AgentContext, AgentResult, NeedsUser, NotBuiltYet
 from jobagent.agents.cover_letter import CoverLetterAgent
+from jobagent.agents.digest import DigestAgent
 from jobagent.agents.outreach import OutreachAgent
 from jobagent.agents.parser import ParserAgent
 from jobagent.agents.resume_tailor import ResumeTailorAgent
@@ -25,6 +26,7 @@ ALL_AGENTS: list[Agent] = [
     SafetyGuardAgent(),
     ParserAgent(),
     ScorerAgent(),
+    DigestAgent(),
     ResumeTailorAgent(),
     CoverLetterAgent(),
     ApplicatorAgent(),

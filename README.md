@@ -6,7 +6,7 @@ A personal multi-agent assistant that finds relevant Product Manager jobs every 
 - **Worker** (your laptop): nine agents that share one task queue in Supabase.
 - **Alerts**: Telegram, for the daily list and whenever an agent needs you.
 
-Status: **phase 1 of 4 built** (foundation, profile, resume renderer, dashboard skeleton). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: **phase 2 of 4 built** (find and rank: Scout, Safety guard, Parser, Scorer, daily digest). First live runs pending. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -28,6 +28,9 @@ Then follow [docs/SETUP.md](docs/SETUP.md) for Supabase, Telegram and the online
 | Change preferences or answers | Dashboard > Profile, or edit `private/profile.yaml` then `uv run jobagent profile push` |
 | Bring phone edits back to the YAML files | `uv run jobagent profile pull` |
 | Edit your master resume | `private/resume/master.yaml`, then `uv run jobagent profile push` |
+| Scan for jobs now | Dashboard > Scan now, Telegram `/scan`, or `uv run jobagent task scan` |
+| See what one source finds | `uv run jobagent scout try naukri` (nothing is saved) |
+| Sign the agents' Chrome in again | `uv run jobagent browser login` |
 | Run the tests | `uv run pytest` |
 
 ## Repo layout

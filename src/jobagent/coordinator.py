@@ -12,6 +12,10 @@ Every POLL_SECONDS it:
          failed      exception: "error" event; retried up to MAX_ATTEMPTS
                      (except NotBuiltYet, which never retries)
 
+Every HOUSEKEEPING_SECONDS it also:
+    - queues the daily scan once it's past 8 AM IST (schedule.py)
+    - answers Telegram commands such as /scan (notify/commands.py)
+
 `run_once()` does one pass and is what the tests call.
 """
 
@@ -31,6 +35,7 @@ from jobagent.notify import telegram
 log = logging.getLogger("jobagent.coordinator")
 
 MAX_ATTEMPTS = 3
+HOUSEKEEPING_SECONDS = 30
 
 
 class Coordinator:
@@ -93,10 +98,30 @@ class Coordinator:
             self.store.enqueue(nxt)
         return row
 
+    def housekeeping(self) -> None:
+        """Daily schedule and Telegram commands. Each part fails on its own without stopping the loop."""
+        from jobagent import schedule
+        from jobagent.notify import commands
+
+        try:
+            row = schedule.queue_daily_scan(self.store, get_settings().scan_hour_ist)
+            if row:
+                log.info("Queued the daily scan %s", row["id"])
+        except Exception:  # noqa: BLE001
+            log.exception("Schedule check failed")
+        try:
+            commands.poll(self.store)
+        except Exception:  # noqa: BLE001
+            log.exception("Telegram poll failed")
+
     def run_forever(self) -> None:
         poll = get_settings().poll_seconds
         log.info("Worker '%s' started (v%s). Ctrl+C to stop.", self.worker, __version__)
+        last_housekeeping = 0.0
         while True:
+            if time.monotonic() - last_housekeeping >= HOUSEKEEPING_SECONDS:
+                self.housekeeping()
+                last_housekeeping = time.monotonic()
             try:
                 ran = self.run_once()
             except Exception:  # noqa: BLE001 - e.g. network down: wait and retry

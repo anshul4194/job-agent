@@ -129,6 +129,30 @@ class ScoreWeights(BaseModel):
         return sum(self.model_dump().values())
 
 
+class ScoutSettings(BaseModel):
+    """Where and how much the Scout looks. Every field has a safe default."""
+
+    sources: list[str] = ["linkedin_posts", "linkedin_jobs", "gmail", "naukri", "iimjobs", "protocoljobs"]
+    # LinkedIn job search: one search per (title, location) pair, last 24 hours.
+    linkedin_job_locations: list[str] = ["India"]
+    linkedin_jobs_per_search: int = 8  # cards opened per search (clicks, not page views)
+    # LinkedIn post search (content search sorted by date).
+    linkedin_post_queries: list[str] = ["hiring product manager", "hiring senior product manager"]
+    linkedin_post_scrolls: int = 6
+    linkedin_max_sessions_per_day: int = 2
+    linkedin_max_page_views_per_day: int = 60
+    # Job boards: saved search URLs. Empty = a sensible default search per target title.
+    naukri_search_urls: list[str] = []
+    iimjobs_search_urls: list[str] = []
+    protocoljobs_url: str = "https://protocoljobs.ai/"
+    board_details_per_source: int = 15  # detail pages opened per job board per scan
+    gmail_query: str = (
+        "newer_than:2d (from:jobalerts-noreply@linkedin.com OR from:jobs-noreply@linkedin.com "
+        "OR from:naukri.com OR from:iimjobs.com OR subject:(job alert))"
+    )
+    gmail_max_messages: int = 25
+
+
 class Answer(BaseModel):
     """One reusable answer for application forms.
 
@@ -157,6 +181,7 @@ class Profile(BaseModel):
     personal: Personal
     preferences: Preferences
     score_weights: ScoreWeights = ScoreWeights()
+    scout: ScoutSettings = ScoutSettings()
     answers: list[Answer] = []
 
     def answer(self, key: str) -> str | None:
@@ -233,6 +258,27 @@ class Job(BaseModel):
     notes: str | None = None
 
 
+class RawPosting(BaseModel):
+    """What the Scout found, before parsing. Travels in a `parse` task's payload.
+
+    `text` is everything readable about the posting (a feed post, a job card plus
+    its description, or an alert email). One RawPosting may hold several jobs
+    (an alert email); the Parser splits them.
+    """
+
+    source: JobSource
+    source_url: str | None = None
+    text: str
+    urls: list[str] = []  # links found in the posting, already cleared by the Safety guard
+    posted_at: datetime | None = None
+    poster_name: str | None = None
+    poster_profile_url: str | None = None
+    # Hints the page gave directly (card fields). The Parser trusts the LLM over these.
+    company: str | None = None
+    title: str | None = None
+    location: str | None = None
+
+
 class TaskType(str, Enum):
     """Every kind of work an agent can be asked to do.
 
@@ -245,6 +291,7 @@ class TaskType(str, Enum):
     SCAN = "scan"  # phase 2
     PARSE = "parse"  # phase 2
     SCORE = "score"  # phase 2
+    DIGEST = "digest"  # phase 2, Telegram summary after a scan
     TAILOR = "tailor"  # phase 3
     COVER_LETTER = "cover_letter"  # phase 3
     OUTREACH = "outreach"  # phase 3

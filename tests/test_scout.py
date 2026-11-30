@@ -194,3 +194,34 @@ def test_gmail_message_content():
 
 def test_guard_never_hits_network_in_tests():
     assert guard._safe_browsing([]) == set()
+
+
+def test_naukri_cards_from_search_json():
+    from jobagent.agents.scout.sources.boards import NaukriSource
+
+    body = {
+        "jobDetails": [
+            {
+                "title": "Senior Product Manager",
+                "companyName": "Acme",
+                "jdURL": "/job-listings-senior-product-manager-acme-bengaluru-8-to-12-years-301126000001?src=x",
+                "placeholders": [
+                    {"type": "experience", "label": "8-12 Yrs"},
+                    {"type": "location", "label": "Bengaluru"},
+                ],
+                "jobDescription": "<p>Own the <b>payments</b> roadmap</p>",
+                "tagsAndSkills": "Payments,SQL",
+                "footerPlaceholderLabel": "1 Day Ago",
+            },
+            {"title": "", "jdURL": "/job-listings-x"},
+        ]
+    }
+    cards = NaukriSource().cards_from_api([body, "not json", None])
+    assert len(cards) == 1
+    c = cards[0]
+    assert (
+        c.href
+        == "https://www.naukri.com/job-listings-senior-product-manager-acme-bengaluru-8-to-12-years-301126000001"
+    )
+    assert (c.company, c.location) == ("Acme", "Bengaluru")
+    assert "Own the payments roadmap" in " ".join(c.text.split()) and "Posted 1 Day Ago" in c.text

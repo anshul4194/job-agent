@@ -77,7 +77,21 @@ class DigestAgent(Agent):
             return AgentResult(data={"waiting_for": waiting, "waits": waits}, next_tasks=[again])
 
         profile, _ = current_profile_and_resume(ctx.store)
-        jobs = ctx.store.list_jobs_since(p.get("since") or datetime.now(UTC).isoformat())
+        jobs = self._jobs_from_this_scan(ctx, p)
         msg = build_message(jobs, p, profile.preferences.daily_min_new_jobs, ctx.settings.dashboard_url)
         sent = telegram.send(msg)
         return AgentResult(data={"sent": sent, "jobs": len(jobs), "message": msg})
+
+    @staticmethod
+    def _jobs_from_this_scan(ctx: AgentContext, p: dict) -> list[dict]:
+        """Only jobs this scan's parse tasks created, not ones from a scan that overlapped it."""
+        since = p.get("since") or datetime.now(UTC).isoformat()
+        scan_id = p.get("scan_id")
+        if not scan_id:
+            return ctx.store.list_jobs_since(since)
+        ids: list[str] = []
+        for t in ctx.store.tasks_since(TaskType.PARSE.value, since):
+            if (t.get("payload") or {}).get("scan_id") == scan_id:
+                ids += (t.get("result") or {}).get("created", [])
+        jobs = [j for j in (ctx.store.get_job(i) for i in dict.fromkeys(ids)) if j]
+        return sorted(jobs, key=lambda j: -(j.get("score") or -1))

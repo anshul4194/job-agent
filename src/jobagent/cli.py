@@ -48,6 +48,15 @@ app.add_typer(task_app, name="task")
 app.add_typer(telegram_app, name="telegram")
 
 
+def quiet_http_logs() -> None:
+    """httpx logs every request URL at INFO, and Telegram's URL contains the bot token.
+
+    Keep HTTP client logs at WARNING so no token or key ever reaches worker.log.
+    """
+    for name in ("httpx", "httpcore", "hpack", "urllib3", "googleapiclient.discovery"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def _ok(msg: str) -> None:
     typer.secho(f"  OK    {msg}", fg="green")
 
@@ -216,6 +225,7 @@ def worker(
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         handlers=[logging.StreamHandler(), logging.FileHandler(LOG_DIR / "worker.log", encoding="utf-8")],
     )
+    quiet_http_logs()
     c = Coordinator(store=get_store(offline=offline))
     if once:
         row = c.run_once()
@@ -333,6 +343,7 @@ def scout_try(
     from jobagent.profile_store import current_profile_and_resume
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    quiet_http_logs()
     if source not in SOURCES:
         raise typer.BadParameter(f"choose one of {', '.join(SOURCES)}")
     real = get_store()

@@ -73,6 +73,10 @@ class BoardSource(Source):
     company_sel: str | None = None
     location_sel: str | None = None
     detail_marker: str | None = None  # text where the JD starts on a detail page
+    # Some boards load results as JSON (Naukri's signed-in page has no job links at all).
+    # When set, responses whose URL contains this are read as the page fetches them:
+    # no extra requests, just what a person's browser receives anyway.
+    api_pattern: str | None = None
 
     def search_urls(self, scan: ScanSession) -> list[str]:  # pragma: no cover - per board
         raise NotImplementedError
@@ -97,6 +101,31 @@ class BoardSource(Source):
         )
         return [Card(**{**c, "href": self.clean_url(c["href"])}) for c in raw]
 
+    def cards_from_api(self, bodies: list) -> list[Card]:  # pragma: no cover - per board
+        return []
+
+    def _load_search(self, scan: ScanSession, url: str) -> tuple[list[Card], list]:
+        """Open one search page; return link cards and any JSON result bodies it fetched."""
+        b = scan.browser()
+        bodies: list = []
+
+        def grab(resp) -> None:
+            if self.api_pattern and self.api_pattern in resp.url:
+                try:
+                    bodies.append(resp.json())
+                except Exception:  # noqa: BLE001 - not JSON, or body gone
+                    pass
+
+        b.page.on("response", grab)
+        try:
+            b.goto(url, found_in=f"{self.name} search")
+            self.prepare(scan)
+            human.wiggle(b.page)
+            human.scroll(b.page, times=3)
+            return self.cards_on_page(scan), bodies
+        finally:
+            b.page.remove_listener("response", grab)
+
     def detail_text(self, scan: ScanSession, url: str) -> tuple[str, list[str]]:
         b = scan.browser()
         b.goto(url, found_in=f"{self.name} job page")
@@ -115,11 +144,8 @@ class BoardSource(Source):
         cards: dict[str, Card] = {}
         for url in self.search_urls(scan):
             b = scan.browser()
-            b.goto(url, found_in=f"{self.name} search")
-            self.prepare(scan)
-            human.wiggle(b.page)
-            human.scroll(b.page, times=3)
-            found = self.cards_on_page(scan)
+            link_cards, bodies = self._load_search(scan, url)
+            found = self.cards_from_api(bodies) + link_cards  # API cards carry more detail
             if not found:
                 shot = b.screenshot(f"{self.name}-no-cards")
                 scan.ctx.log(
@@ -184,6 +210,43 @@ class NaukriSource(BoardSource):
     company_sel = "a.comp-name, .comp-name"
     location_sel = ".locWdth, .loc-wrap, .location"
     detail_marker = "Job description"
+
+    api_pattern = "/jobapi/v3/search"
+
+    def cards_from_api(self, bodies: list) -> list[Card]:
+        cards = []
+        for body in bodies:
+            for j in (body or {}).get("jobDetails", []) if isinstance(body, dict) else []:
+                path = j.get("jdURL") or ""
+                if not path or not j.get("title"):
+                    continue
+                href = path if path.startswith("http") else f"https://www.naukri.com{path}"
+                labels = {
+                    p.get("type"): p.get("label") for p in j.get("placeholders", []) if isinstance(p, dict)
+                }
+                desc = re.sub(r"<[^>]+>", " ", j.get("jobDescription") or "")
+                text = "\n".join(
+                    x
+                    for x in (
+                        j["title"],
+                        j.get("companyName"),
+                        " | ".join(v for v in labels.values() if v) or j.get("experienceText"),
+                        f"Skills: {j['tagsAndSkills']}" if j.get("tagsAndSkills") else None,
+                        desc.strip(),
+                        f"Posted {j['footerPlaceholderLabel']}" if j.get("footerPlaceholderLabel") else None,
+                    )
+                    if x
+                )
+                cards.append(
+                    Card(
+                        href=href.split("?")[0],
+                        title=j["title"],
+                        text=text[:2000],
+                        company=j.get("companyName"),
+                        location=labels.get("location"),
+                    )
+                )
+        return cards
 
     def search_urls(self, scan: ScanSession) -> list[str]:
         sc = scan.profile.scout

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import jobagent.agents.digest.agent as digest_agent
 from jobagent.agents.digest.agent import DigestAgent, build_message
 from jobagent.db import new_task
-from jobagent.models import Task, TaskType
+from jobagent.models import Task, TaskState, TaskType
 from jobagent.notify import commands
 from jobagent.schedule import queue_daily_scan, scan_due
 
@@ -109,3 +109,17 @@ def test_poll_obeys_only_own_chat(store, monkeypatch):
     assert commands.poll(store) == 1
     assert len(store.tasks) == 1 and len(replies) == 1
     assert store.list_events("security")[0]["details"]["chat_id"] == "999"
+
+
+def test_digest_counts_only_its_own_scan(pstore, ctx, monkeypatch):
+    from jobagent.models import Job
+
+    mine = pstore.upsert_job(Job(dedupe_key="a", source="naukri", company="A", title="PM A"))
+    other = pstore.upsert_job(Job(dedupe_key="b", source="naukri", company="B", title="PM B"))
+    for scan, job in (("s1", mine), ("s2", other)):
+        t = pstore.enqueue(new_task(TaskType.PARSE, "t", scan_id=scan))
+        pstore.finish_task(t["id"], TaskState.DONE, {"created": [job["id"]]})
+    sent = []
+    monkeypatch.setattr(digest_agent.telegram, "send", lambda text: sent.append(text) or True)
+    res = DigestAgent().run(Task(type=TaskType.DIGEST, payload={"since": "2000-01-01", "scan_id": "s1"}), ctx)
+    assert res.data["jobs"] == 1 and "1 new jobs" in sent[0]
